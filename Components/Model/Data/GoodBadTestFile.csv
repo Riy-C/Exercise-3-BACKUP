@@ -1,0 +1,7 @@
+﻿p102-Brd1-1,wall,304,232,Door,99,207
+p102-Bad-1,wall,abc,232,Door,99,207
+p102-Brd1-2,wall,99,232,None,0,0
+p102-Bad-2,wall,99,232,InvalidOpening,0,0
+p102-Brd1-9,wall,320,232,Window,99,99
+p102-Bad-3,wall,80,232
+p102-Brd1-10,wall,342,232,None,0,0

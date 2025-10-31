@@ -1,0 +1,190 @@
+﻿@page "/renoreports"
+@rendermode InteractiveServer
+
+<PageTitle>Reno Reports</PageTitle>
+
+<h3>RenoReport</h3>
+<p>This page holds reports of each renovation project.</p>
+
+@*
+    Progress Notes
+
+        TASKS DONE:
+        - basic table created, defaults to the good test file
+        - console debug messages added for activity tracking
+        - dropdown menu for file selection for easier testing
+        - several methods added for loading and parsing files, handling file changes, and button click events
+
+        TASKS TO DO:
+        - customize the tables a little more
+        - check readme to make sure my error validation meets expectations
+        - see if i can refactor the methods; maybe put them in utilities.cs instead
+        - cry a little
+
+*@
+
+@*file selection dropdown menu. makes my testing easier*@
+<div style="margin-bottom: 20px;">
+    <label for="fileSelect">Select test file:</label>
+    <select id="fileSelect" @onchange="HandleFileChange" class="form-control" style="max-width: 300px;">
+        <option value="Model/Data/GoodTestFile.csv">Good Test File</option>
+        <option value="Model/Data/BadTestFile.csv">Bad Test File</option>
+        <option value="Model/Data/GoodBadTestFile.csv">Mixed Test File</option>
+        <option value="Model/Data/EmptyTestFile.csv">Empty Test File</option>
+    </select>
+</div>
+
+<button @onclick="TestClick" class="btn btn-primary"> Test Click</button>
+
+@if (isLoading) 
+{
+    <p>Loading...</p>
+}
+else if (goodRecords.Count == 0 && badRecords.Count == 0)
+{
+    <p>No data available.</p>
+}
+else 
+{
+    @if (goodRecords.Count > 0)
+    {
+        <h4>Valid Records: (@goodRecords.Count)</h4>
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Plan ID</th>
+                    <th>Description</th>
+                    <th>Wall Width</th>
+                    <th>Wall Height</th>
+                    <th>Opening Type</th>
+                    <th>Opening Width</th>
+                    <th>Opening Height</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var detail in goodRecords)
+                {
+                    <tr>
+                        <td>@detail.PlanId</td>
+                        <td>@detail.Description</td>
+                        <td>@detail.WallWidth</td>
+                        <td>@detail.WallHeight</td>
+                        <td>@detail.WallOpening</td>
+                        <td>@detail.OpeningWidth</td>
+                        <td>@detail.OpeningHeight</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    @if (badRecords.Count > 0)
+    {
+        <hr />
+        <h4 style="color: red;">Invalid Records (@badRecords.Count)</h4>
+        <div style="border: 1px solid red; padding: 10px; margin: 10px 0; background-color: #ffe6e6;">
+            @foreach (var error in badRecords)
+            {
+                <p>Line: @error.LineNumber</p>
+                <p>Raw Data: @error.RawData</p>
+                <p>Error: <span style="color: red;">@error.ErrorMessage</span></p>
+                <hr />
+            }
+        </div>
+    }
+}
+
+@code {
+    private List<RenoDetail> goodRecords = new();
+    private List<BadRecord> badRecords = new();
+    private bool isLoading = true;
+    private string currentFile = "Model/Data/GoodTestFile.csv";
+
+    private class BadRecord
+    {
+        public int LineNumber { get; set; }
+        public string RawData { get; set; }
+        public string ErrorMessage { get; set; }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadFile(currentFile);
+    }
+
+    private void TestClick()
+    {
+        Console.WriteLine("Button clicked!");
+        StateHasChanged();
+    }
+
+    private async Task HandleFileChange(ChangeEventArgs e)
+    {
+        currentFile = e.Value?.ToString() ?? "Model/Data/GoodTestFile.csv";
+        Console.WriteLine($"[Debugging] File changed to: {currentFile}");
+
+        isLoading = true;
+		StateHasChanged();
+
+        await LoadFile(currentFile);
+    }
+
+    private async Task LoadFile(string filePath)
+    {
+        isLoading = true;
+        StateHasChanged();
+
+        goodRecords.Clear();
+        badRecords.Clear();
+
+        try
+        {
+            if (!File.Exists(filePath))
+            {
+                Console.WriteLine($"File not found at: {filePath}");
+                isLoading = false;
+                return;
+            }
+
+            int lineNumber = 0;
+            using (var reader = new StreamReader(filePath))
+            {
+                string line;
+                while ((line = reader.ReadLine()) != null)
+                {
+                    lineNumber++;
+
+                    if (string.IsNullOrWhiteSpace(line))
+                        continue;
+
+                    try
+                    {
+                        var detail = RenoDetail.Parse(line);
+                        goodRecords.Add(detail);
+                    }
+                    catch (Exception ex)
+                    {
+                        badRecords.Add(new BadRecord
+                            {
+                                LineNumber = lineNumber,
+                                RawData = line,
+                                ErrorMessage = ex.Message
+                            });
+                    }
+                }
+            }
+
+            Console.WriteLine($"Loaded {goodRecords.Count} good records and {badRecords.Count} bad records from {filePath}");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading file: {ex.Message}");
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+}
+

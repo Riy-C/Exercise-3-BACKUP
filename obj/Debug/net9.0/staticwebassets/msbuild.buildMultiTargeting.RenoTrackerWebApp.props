@@ -1,0 +1,3 @@
+﻿<Project>
+  <Import Project="..\build\RenoTrackerWebApp.props" />
+</Project>

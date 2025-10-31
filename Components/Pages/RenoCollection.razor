@@ -1,0 +1,247 @@
+﻿@page "/renocollection"
+@rendermode InteractiveServer
+@inject NavigationManager Navigation
+
+<PageTitle>Reno Collection</PageTitle>
+
+<h3>Renovation Collection</h3>
+<p>You can add new renovation details to the collection here.</p>
+
+@*
+    Progress Notes
+
+        TASKS DONE:
+        - whipped up a basic form with necessary fields and buttons
+        - added basic validation logic; highlights invalid fields, does not submit if there are errors
+        - appends valid data to RenoCollectionFile.csv in Model/Data
+        - refactored some things to include Utilities.cs methods
+        
+        TASKS TO DO:
+        - (not priority) make the form prettier, cleaner
+        - check the readme to see if my error validation meets expectations
+        - test file appending more thoroughly 
+*@
+
+@*error messages*@
+@if (validationErrors.Count > 0)
+{
+    <div style="border: 1px solid red; padding: 15px; margin: 15px 0; background-color: #ffe6e6; border-radius: 5px;">
+        <h5 style="color: red; margin-top: 0;">Please fix the following errors:</h5>
+        <ul style="color: red; margin-bottom: 0;">
+            @foreach (var error in validationErrors)
+            {
+                <li>@error</li>
+            }
+        </ul>
+    </div>
+}
+
+@*success message*@
+@if (successMessage != null)
+{
+    <div style="border: 1px solid green; padding: 15px; margin: 15px 0; background-color: #e6ffe6; border-radius: 5px;">
+        <p style="color: green; margin: 0;">✓ @successMessage</p>
+    </div>
+}
+
+@*form*@
+<form style="max-width: 600px; margin: 20px 0;">
+    <div style="margin-bottom: 15px;">
+        <label for="planId" style="display: block; font-weight: bold; margin-bottom: 5px;">Plan ID *</label>
+        <input type="text" id="planId" @bind="planId"
+               class="form-control"
+               style="@(invalidFields.Contains("planId") ? "border: 2px solid red; background-color: #fff0f0;" : "")"
+               placeholder="e.g., p102-Brd1-1" />
+    </div>
+
+    <div style="margin-bottom: 15px;">
+        <label for="description" style="display: block; font-weight: bold; margin-bottom: 5px;">Description *</label>
+        <input type="text" id="description" @bind="description"
+               class="form-control"
+               style="@(invalidFields.Contains("description") ? "border: 2px solid red; background-color: #fff0f0;" : "")"
+               placeholder="e.g., wall, closet wall" />
+    </div>
+
+    <div style="margin-bottom: 15px;">
+        <label for="wallWidth" style="display: block; font-weight: bold; margin-bottom: 5px;">Wall Width</label>
+        <input type="number" id="wallWidth" @bind="wallWidthStr"
+               class="form-control"
+               style="@(invalidFields.Contains("wallWidth") ? "border: 2px solid red; background-color: #fff0f0;" : "")"
+               placeholder="e.g., 304" />
+    </div>
+
+    <div style="margin-bottom: 15px;">
+        <label for="wallHeight" style="display: block; font-weight: bold; margin-bottom: 5px;">Wall Height</label>
+        <input type="number" id="wallHeight" @bind="wallHeightStr"
+               class="form-control"
+               style="@(invalidFields.Contains("wallHeight") ? "border: 2px solid red; background-color: #fff0f0;" : "")"
+               placeholder="e.g., 232" />
+    </div>
+
+    <div style="margin-bottom: 15px;">
+        <label for="openingType" style="display: block; font-weight: bold; margin-bottom: 5px;">Opening Type</label>
+        <select id="openingType" @bind="openingType" class="form-control">
+            <option value="None">None</option>
+            <option value="Door">Door</option>
+            <option value="Window">Window</option>
+            <option value="Closet">Closet</option>
+        </select>
+    </div>
+
+    <div style="margin-bottom: 15px;">
+        <label for="openingWidth" style="display: block; font-weight: bold; margin-bottom: 5px;">Opening Width</label>
+        <input type="number" id="openingWidth" @bind="openingWidthStr"
+               class="form-control"
+               style="@(invalidFields.Contains("openingWidth") ? "border: 2px solid red; background-color: #fff0f0;" : "")"
+               placeholder="0 if None" />
+    </div>
+
+    <div style="margin-bottom: 15px;">
+        <label for="openingHeight" style="display: block; font-weight: bold; margin-bottom: 5px;">Opening Height</label>
+        <input type="number" id="openingHeight" @bind="openingHeightStr"
+               class="form-control"
+               style="@(invalidFields.Contains("openingHeight") ? "border: 2px solid red; background-color: #fff0f0;" : "")"
+               placeholder="0 if None" />
+    </div>
+
+    @*buttons*@
+    <div style="margin-top: 25px; display: flex; gap: 10px;">
+        <button type="button" @onclick="RecordData" class="btn btn-primary">Record</button>
+        <button type="button" @onclick="ClearForm" class="btn btn-secondary">Clear</button>
+        <button type="button" @onclick="GoToReport" class="btn btn-info">Report</button>
+    </div>
+</form>
+
+@code {
+    private string planId = "";
+    private string description = "";
+    private string wallWidthStr = "";
+    private string wallHeightStr = "";
+    private string openingType = "None";
+    private string openingWidthStr = "0";
+    private string openingHeightStr = "0";
+
+    private List<string> validationErrors = new();
+    private HashSet<string> invalidFields = new();
+    private string successMessage = null;
+
+    private async Task RecordData()
+    {
+        validationErrors.Clear();
+        invalidFields.Clear();
+        successMessage = null;
+
+        // Validation
+        if (string.IsNullOrWhiteSpace(planId))
+        {
+            validationErrors.Add("Plan ID is required.");
+            invalidFields.Add("planId");
+        }
+
+        if (string.IsNullOrWhiteSpace(description))
+        {
+            validationErrors.Add("Description is required.");
+            invalidFields.Add("description");
+        }
+
+        // Parse numeric fields
+        if (!int.TryParse(wallWidthStr, out int wallWidth))
+        {
+            wallWidth = 0;
+            validationErrors.Add("Wall Width must be a valid number.");
+            invalidFields.Add("wallWidth");
+        }
+
+        if (!int.TryParse(wallHeightStr, out int wallHeight))
+        {
+            wallHeight = 0;
+            validationErrors.Add("Wall Height must be a valid number.");
+            invalidFields.Add("wallHeight");
+        }
+
+        if (!int.TryParse(openingWidthStr, out int openingWidth))
+        {
+            openingWidth = 0;
+            validationErrors.Add("Opening Width must be a valid number.");
+            invalidFields.Add("openingWidth");
+        }
+
+        if (!int.TryParse(openingHeightStr, out int openingHeight))
+        {
+            openingHeight = 0;
+            validationErrors.Add("Opening Height must be a valid number.");
+            invalidFields.Add("openingHeight");
+        }
+
+        // Validate wall dimensions
+        if (!Utilities.MeetsMinimumCriteria(wallWidth, 1))
+        {
+            validationErrors.Add("Wall Width must be at least 1.");
+            invalidFields.Add("wallWidth");
+        }
+
+        if (!Utilities.MeetsMinimumCriteria(wallHeight, 1))
+        {
+            validationErrors.Add("Wall Height must be at least 1.");
+            invalidFields.Add("wallHeight");
+        }
+
+        // Validate opening dimensions
+        if (openingType != "None")
+        {
+            if (!Utilities.IsNonZeroPositive(openingWidth))
+            {
+				validationErrors.Add("Opening Width must be a positive non-zero number when an opening type is selected.");
+            }
+			if (!Utilities.IsNonZeroPositive(openingHeight))
+			{
+				validationErrors.Add("Opening Height must be a positive non-zero number when an opening type is selected.");
+            }
+        }
+
+		// stops the append if there are validation errors
+        if (validationErrors.Count > 0)
+        {
+            StateHasChanged();
+            return;
+        }
+
+        // Build CSV line
+        string csvLine = $"{planId},{description},{wallWidth},{wallHeight},{openingType},{openingWidth},{openingHeight}";
+
+        try
+        {
+            // Append to CollectionsFile.csv
+            string filePath = "Model/Data/RenoCollectionFile.csv";
+            await File.AppendAllTextAsync(filePath, csvLine + Environment.NewLine);
+
+            successMessage = "✓ Record saved successfully!";
+            ClearForm();
+        }
+        catch (Exception ex)
+        {
+            validationErrors.Add($"Error saving file: {ex.Message}");
+            StateHasChanged();
+        }
+    }
+
+    private void ClearForm()
+    {
+        planId = "";
+        description = "";
+        wallWidthStr = "";
+        wallHeightStr = "";
+        openingType = "None";
+        openingWidthStr = "0";
+        openingHeightStr = "0";
+        validationErrors.Clear();
+        invalidFields.Clear();
+        successMessage = null;
+        StateHasChanged();
+    }
+
+    private void GoToReport()
+    {
+        Navigation.NavigateTo("/renoreports");
+    }
+}
